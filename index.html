@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>CarPlay 307 Restored • BE-617-DL</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"SF Pro Text"', 'Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <style>
+        html, body {
+            width: 100vw;
+            height: 100vh;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+
+        /* Fonds d'écran */
+        .wp-plum {
+            background: radial-gradient(circle at 16% 42%, rgba(92, 46, 108, 0.48), transparent 55%),
+                        radial-gradient(circle at 86% 24%, rgba(37, 99, 235, 0.25), transparent 50%),
+                        #05070c;
+        }
+        .wp-ocean {
+            background: radial-gradient(circle at 20% 30%, rgba(14, 165, 233, 0.35), transparent 55%),
+                        radial-gradient(circle at 80% 75%, rgba(16, 185, 129, 0.22), transparent 50%),
+                        #040b14;
+        }
+        .wp-ember {
+            background: radial-gradient(circle at 25% 25%, rgba(225, 29, 72, 0.32), transparent 55%),
+                        radial-gradient(circle at 85% 75%, rgba(245, 158, 11, 0.22), transparent 50%),
+                        #0c0609;
+        }
+        .light .wp-plum, .light .wp-ocean, .light .wp-ember {
+            background: radial-gradient(circle at 15% 40%, rgba(107, 63, 122, 0.22), transparent 55%),
+                        radial-gradient(circle at 85% 25%, rgba(59, 130, 246, 0.18), transparent 50%),
+                        #e6ebf2;
+        }
+
+        /* Glassmorphism */
+        .glass-panel {
+            background: rgba(16, 18, 25, 0.74);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+        }
+        .light .glass-panel {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(15, 23, 42, 0.1);
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.07);
+        }
+
+        .glass-dock {
+            background: rgba(9, 10, 14, 0.9);
+            backdrop-filter: blur(28px);
+            -webkit-backdrop-filter: blur(28px);
+            border-right: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .light .glass-dock {
+            background: rgba(248, 250, 252, 0.9);
+            backdrop-filter: blur(28px);
+            -webkit-backdrop-filter: blur(28px);
+            border-right: 1px solid rgba(15, 23, 42, 0.1);
+        }
+
+        @keyframes alertPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75); border-color: rgba(239, 68, 68, 0.95); }
+            50% { box-shadow: 0 0 22px 2px rgba(239, 68, 68, 0.35); border-color: rgba(239, 68, 68, 0.45); }
+        }
+        .door-alert-ring { animation: alertPulse 1.5s ease-in-out infinite; }
+
+        .can-open {
+            background: rgba(239, 68, 68, 0.24) !important;
+            border-color: rgba(239, 68, 68, 0.9) !important;
+            color: #fca5a5 !important;
+        }
+        .can-on {
+            background: rgba(59, 130, 246, 0.24) !important;
+            border-color: rgba(59, 130, 246, 0.9) !important;
+            color: #93c5fd !important;
+        }
+
+        .view-hidden { display: none !important; }
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 99px; }
+
+        #portrait-warning { display: none; }
+        @media screen and (orientation: portrait) { #portrait-warning { display: flex; } }
+    </style>
+</head>
+<body class="wp-plum text-white light:text-slate-900 font-sans transition-colors duration-300">
+
+    <!-- Avertissement mode portrait -->
+    <div id="portrait-warning" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 glass-panel px-4 py-2 rounded-full items-center gap-2 text-xs font-medium shadow-xl pointer-events-none">
+        <i class="ph-fill ph-device-mobile-camera text-purple-400 text-base rotate-90"></i>
+        <span>Tournez votre iPhone en mode paysage (16:9)</span>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-4 right-4 z-50 glass-panel px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-2.5 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+        <i id="toast-icon" class="ph-fill ph-info text-purple-400 text-lg"></i>
+        <span id="toast-text" class="text-xs sm:text-sm font-medium">OK</span>
+    </div>
+
+    <div class="flex w-full h-full overflow-hidden">
+
+        <!-- DOCK LATÉRAL GAUCHE -->
+        <aside class="glass-dock w-20 sm:w-24 h-full flex flex-col items-center justify-between py-2.5 px-1.5 z-20 shrink-0">
+            <div class="flex flex-col items-center gap-0.5">
+                <div id="clock" class="text-lg sm:text-xl font-bold tracking-tight leading-none tabular-nums">21:50</div>
+                <div class="flex items-center gap-1 text-[10px] opacity-75">
+                    <span id="temp-ext" class="tabular-nums">9°C</span>
+                    <span id="can-status-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-400" title="CANBUS actif"></span>
+                </div>
+            </div>
+
+            <div class="flex flex-col items-center gap-2 my-auto">
+                <button onclick="switchView('home')" id="nav-home" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center shadow-lg active:scale-90 transition" title="Accueil / Dashboard">
+                    <i class="ph-fill ph-squares-four text-white text-xl sm:text-2xl"></i>
+                </button>
+                <button onclick="switchView('gps')" id="nav-gps" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg active:scale-90 transition" title="GPS Plein Écran">
+                    <i class="ph-fill ph-navigation-arrow text-white text-xl sm:text-2xl -rotate-45"></i>
+                </button>
+                <button onclick="switchView('car3d')" id="nav-car3d" class="relative w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-[#6d3f7a] to-[#361c3d] flex items-center justify-center shadow-lg border border-white/15 active:scale-90 transition" title="307 3D & CANBUS">
+                    <i class="ph-fill ph-car-profile text-white text-xl sm:text-2xl"></i>
+                    <span id="dock-alert-dot" class="hidden absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-red-500 border-2 border-slate-950 animate-pulse"></span>
+                </button>
+                <button onclick="switchView('telemetry')" id="nav-telemetry" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-lg active:scale-90 transition" title="Télémétrie & TPMS">
+                    <i class="ph-fill ph-gauge text-white text-xl sm:text-2xl"></i>
+                </button>
+                <button onclick="switchView('audio')" id="nav-audio" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-rose-500 to-pink-600 flex items-center justify-center shadow-lg active:scale-90 transition" title="Audio & Téléphone">
+                    <i class="ph-fill ph-music-notes text-white text-xl sm:text-2xl"></i>
+                </button>
+                <button onclick="switchView('settings')" id="nav-settings" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-slate-600 to-slate-800 flex items-center justify-center shadow-lg active:scale-90 transition" title="Réglages & Pont Android">
+                    <i class="ph-fill ph-gear text-white text-xl sm:text-2xl"></i>
+                </button>
+            </div>
+
+            <div class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/10 tracking-tighter">BE-617-DL</div>
+        </aside>
+
+        <!-- CONTENU PRINCIPAL -->
+        <main class="relative flex-1 h-full p-2.5 sm:p-3 overflow-hidden">
+
+            <!-- 1. ACCUEIL SPLIT-SCREEN -->
+            <section id="view-home" class="w-full h-full grid grid-cols-12 gap-2.5 sm:gap-3">
+                <div onclick="switchView('gps')" class="col-span-6 h-full glass-panel rounded-[1.7rem] relative overflow-hidden cursor-pointer group">
+                    <canvas id="home-gps-canvas" class="w-full h-full block"></canvas>
+                    <div class="absolute top-3 left-3 glass-panel bg-slate-950/80 text-white rounded-2xl px-3.5 py-2 flex items-center gap-2.5 border border-white/10">
+                        <div class="w-9 h-9 rounded-xl bg-blue-500 flex items-center justify-center">
+                            <i class="ph-bold ph-arrow-bend-up-right text-xl text-white"></i>
+                        </div>
+                        <div>
+                            <div id="home-gps-dist" class="text-base font-bold leading-tight">350 m</div>
+                            <div id="home-gps-street" class="text-[11px] opacity-75">D177 • Vers Rennes</div>
+                        </div>
+                    </div>
+                    <div class="absolute bottom-3 left-3 glass-panel bg-slate-950/80 text-white rounded-2xl px-3.5 py-1.5 flex items-baseline gap-1.5">
+                        <span id="home-speed" class="text-2xl font-extrabold tabular-nums">0</span>
+                        <span class="text-[11px] opacity-75">km/h</span>
+                    </div>
+                    <div class="absolute bottom-3 right-3 glass-panel bg-slate-950/75 text-white rounded-xl px-2.5 py-1 text-[11px] font-semibold">
+                        ETA <span id="home-eta" class="tabular-nums">18 min</span>
+                    </div>
+                </div>
+
+                <div class="col-span-6 h-full flex flex-col gap-2.5 sm:gap-3">
+                    <div id="home-car-card" onclick="switchView('car3d')" class="flex-[1.2] glass-panel rounded-[1.7rem] relative overflow-hidden cursor-pointer border-2 border-white/10 transition">
+                        <div id="slot-3d-home" class="w-full h-full"></div>
+                        <div class="absolute top-2.5 left-3 right-3 flex items-center justify-between pointer-events-none z-10">
+                            <span class="bg-slate-950/75 text-white px-2.5 py-1 rounded-full text-[11px] font-bold backdrop-blur">307 HDi • BE-617-DL</span>
+                            <span id="home-door-pill" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/85 text-white">Tout fermé</span>
+                        </div>
+                        <div class="absolute bottom-2.5 right-3 bg-slate-950/70 text-white/90 text-[10px] px-2.5 py-1 rounded-full pointer-events-none z-10">
+                            RPM <span id="home-rpm" class="font-mono font-bold tabular-nums">820</span> • <span id="home-gear" class="font-mono font-bold">N</span>
+                        </div>
+                    </div>
+
+                    <div class="flex-[0.8] grid grid-cols-12 gap-2.5">
+                        <div class="col-span-8 glass-panel rounded-[1.6rem] p-3 flex flex-col justify-between">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-[#6d3f7a] to-pink-600 flex items-center justify-center shrink-0">
+                                    <i class="ph-fill ph-vinyl-record text-white text-2xl"></i>
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <div id="home-track-title" class="text-sm font-bold truncate">Midnight Drive</div>
+                                    <div id="home-track-artist" class="text-[11px] opacity-70 truncate">Synthwave FR</div>
+                                </div>
+                                <button onclick="event.stopPropagation(); togglePlay()" class="w-10 h-10 rounded-full bg-white text-slate-900 flex items-center justify-center active:scale-90 transition shrink-0">
+                                    <i id="home-play-icon" class="ph-fill ph-pause text-xl"></i>
+                                </button>
+                            </div>
+                            <div class="w-full h-1.5 bg-white/15 rounded-full overflow-hidden">
+                                <div id="home-progress" class="h-full bg-purple-400 rounded-full w-1/3"></div>
+                            </div>
+                        </div>
+                        <div onclick="switchView('telemetry')" class="col-span-4 glass-panel rounded-[1.6rem] p-3 flex flex-col justify-between cursor-pointer hover:bg-white/5 transition">
+                            <div class="flex items-center justify-between text-[11px] opacity-75">
+                                <span>Carburant</span>
+                                <i class="ph-fill ph-gas-pump text-amber-400"></i>
+                            </div>
+                            <div id="home-fuel" class="text-xl font-extrabold tabular-nums">68%</div>
+                            <div class="text-[10px] text-emerald-400 font-mono tabular-nums">12.6V • 540km</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. GPS PLEIN ÉCRAN -->
+            <section id="view-gps" class="view-hidden w-full h-full glass-panel rounded-[1.7rem] relative overflow-hidden">
+                <canvas id="full-gps-canvas" class="w-full h-full block"></canvas>
+
+                <div class="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
+                    <div class="glass-panel bg-slate-950/85 text-white rounded-2xl px-3.5 py-2 flex items-center gap-2 pointer-events-auto border border-white/10">
+                        <i class="ph-bold ph-magnifying-glass text-blue-400"></i>
+                        <input id="gps-search-input" type="text" value="Rennes Centre" class="bg-transparent text-xs sm:text-sm outline-none w-36 sm:w-52 font-medium" placeholder="Destination...">
+                        <button onclick="setDestination()" class="px-2.5 py-1 rounded-lg bg-blue-500 hover:bg-blue-600 text-xs font-semibold active:scale-95 transition">Go</button>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 pointer-events-auto">
+                        <button onclick="changeGpsZoom(0.2)" class="glass-panel bg-slate-950/85 text-white w-10 h-10 rounded-xl flex items-center justify-center font-bold active:scale-95">+</button>
+                        <button onclick="changeGpsZoom(-0.2)" class="glass-panel bg-slate-950/85 text-white w-10 h-10 rounded-xl flex items-center justify-center font-bold active:scale-95">-</button>
+                        <button onclick="toggleRouteSim()" id="btn-route-sim" class="glass-panel bg-blue-600/90 text-white px-3.5 h-10 rounded-xl text-xs font-bold flex items-center gap-1.5 active:scale-95">
+                            <i class="ph-fill ph-play"></i><span>Simuler</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-3 pointer-events-none">
+                    <div class="glass-panel bg-slate-950/85 text-white rounded-2xl px-4 py-2.5 flex items-center gap-4 border border-white/10">
+                        <div>
+                            <div class="text-[10px] opacity-65 uppercase">Distance</div>
+                            <div id="gps-rem-km" class="text-lg font-extrabold tabular-nums">28.4 km</div>
+                        </div>
+                        <div class="h-7 w-px bg-white/15"></div>
+                        <div>
+                            <div class="text-[10px] opacity-65 uppercase">Arrivée</div>
+                            <div id="gps-eta-clock" class="text-lg font-extrabold tabular-nums">22:18</div>
+                        </div>
+                        <div class="h-7 w-px bg-white/15"></div>
+                        <div>
+                            <div class="text-[10px] opacity-65 uppercase">Vitesse</div>
+                            <div class="text-lg font-extrabold tabular-nums"><span id="gps-speed">0</span> <span class="text-xs font-normal">km/h</span></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. VOITURE 3D & CANBUS -->
+            <section id="view-car3d" class="view-hidden w-full h-full grid grid-cols-12 gap-2.5 sm:gap-3">
+                <div id="car3d-frame" class="col-span-8 h-full glass-panel rounded-[1.7rem] relative overflow-hidden border-2 border-white/10">
+                    <div id="slot-3d-full" class="w-full h-full"></div>
+
+                    <!-- Diagnostic / Fallback visible si Three.js ou WebGL échoue -->
+                    <div id="webgl-fallback" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center p-5 text-center bg-slate-950/92">
+                        <i class="ph-fill ph-warning-circle text-4xl text-amber-400 mb-2"></i>
+                        <div id="webgl-fallback-title" class="font-bold text-sm sm:text-base">Rendu 3D WebGL indisponible</div>
+                        <div id="webgl-fallback-detail" class="text-xs opacity-75 mt-1 max-w-md">Vérifiez la connexion CDN ou l'accélération matérielle WebGL.</div>
+                        <div class="flex items-center gap-2 mt-4">
+                            <button onclick="retryLoad3D()" class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs font-bold active:scale-95">Réessayer</button>
+                            <button onclick="switchView('telemetry')" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold active:scale-95">Voir Télémétrie</button>
+                        </div>
+                    </div>
+
+                    <div class="absolute top-3 left-3 glass-panel bg-slate-950/75 text-white px-3.5 py-2 rounded-2xl flex items-center gap-2.5 pointer-events-none z-10">
+                        <span class="w-3.5 h-3.5 rounded-full bg-[#4d3254] border border-white/50"></span>
+                        <div>
+                            <div class="text-xs font-bold leading-none">Peugeot 307 HDi • 5 portes</div>
+                            <div id="webgl-status-sub" class="text-[10px] opacity-75 font-mono mt-0.5">BE-617-DL • 78 • Chargement 3D...</div>
+                        </div>
+                    </div>
+
+                    <div id="car3d-alert" class="hidden absolute top-3 right-3 px-3.5 py-2 rounded-2xl bg-red-600/90 text-white text-xs font-bold flex items-center gap-1.5 animate-pulse pointer-events-none z-10">
+                        <i class="ph-fill ph-warning"></i><span id="car3d-alert-txt">Ouvrant ouvert</span>
+                    </div>
+
+                    <div class="absolute bottom-3 right-3 flex items-center gap-1.5 z-10">
+                        <button onclick="setCam('front')" class="glass-panel bg-slate-950/80 text-white px-2.5 py-1.5 rounded-xl text-[11px] font-semibold active:scale-95">Avant</button>
+                        <button onclick="setCam('rear')" class="glass-panel bg-slate-950/80 text-white px-2.5 py-1.5 rounded-xl text-[11px] font-semibold active:scale-95">Arrière</button>
+                        <button onclick="setCam('side')" class="glass-panel bg-slate-950/80 text-white px-2.5 py-1.5 rounded-xl text-[11px] font-semibold active:scale-95">Profil</button>
+                        <button onclick="setCam('free')" class="glass-panel bg-slate-950/80 text-white px-2.5 py-1.5 rounded-xl text-[11px] font-semibold active:scale-95">Libre</button>
+                    </div>
+
+                    <div class="absolute bottom-3 left-3 glass-panel bg-slate-950/80 text-white px-3.5 py-1.5 rounded-2xl flex items-baseline gap-1.5 pointer-events-none z-10">
+                        <span id="car3d-speed" class="text-2xl font-extrabold tabular-nums">0</span>
+                        <span class="text-[11px] opacity-75">km/h</span>
+                    </div>
+                </div>
+
+                <!-- Panneau CANBUS -->
+                <div class="col-span-4 h-full glass-panel rounded-[1.7rem] p-3 flex flex-col gap-2 overflow-y-auto">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs sm:text-sm font-bold flex items-center gap-1.5">
+                            <i class="ph-fill ph-cpu text-purple-400"></i>CANBUS Ouvrants
+                        </span>
+                        <button onclick="closeAllDoors()" class="text-[11px] px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 active:scale-95">Tout fermer</button>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button id="can-fl" onclick="toggleCan('fl')" class="p-2 rounded-xl bg-white/10 border border-white/10 text-[11px] font-semibold flex flex-col items-center gap-0.5 active:scale-95"><i class="ph-fill ph-door-open text-base"></i>Porte AVG</button>
+                        <button id="can-fr" onclick="toggleCan('fr')" class="p-2 rounded-xl bg-white/10 border border-white/10 text-[11px] font-semibold flex flex-col items-center gap-0.5 active:scale-95"><i class="ph-fill ph-door-open text-base"></i>Porte AVD</button>
+                        <button id="can-rl" onclick="toggleCan('rl')" class="p-2 rounded-xl bg-white/10 border border-white/10 text-[11px] font-semibold flex flex-col items-center gap-0.5 active:scale-95"><i class="ph-fill ph-door-open text-base"></i>Porte ARG</button>
+                        <button id="can-rr" onclick="toggleCan('rr')" class="p-2 rounded-xl bg-white/10 border border-white/10 text-[11px] font-semibold flex flex-col items-center gap-0.5 active:scale-95"><i class="ph-fill ph-door-open text-base"></i>Porte ARD</button>
+                        <button id="can-hood" onclick="toggleCan('hood')" class="p-2 rounded-xl bg-white/10 border border-white/10 text-[11px] font-semibold flex flex-col items-center gap-0.5 active:scale-95"><i class="ph-fill ph-wrench text-base"></i>Capot</button>
+                        <button id="can-trunk" onclick="toggleCan('trunk')" class="p-2 rounded-xl bg-white/10 border border-white/10 text-[11px] font-semibold flex flex-col items-center gap-0.5 active:scale-95"><i class="ph-fill ph-suitcase-rolling text-base"></i>Hayon</button>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button id="can-lights" onclick="toggleCan('lights')" class="p-2 rounded-xl bg-white/10 border border-white/10 text-[11px] font-semibold flex items-center justify-center gap-1 active:scale-95"><i class="ph-fill ph-lightbulb text-base"></i>Phares</button>
+                        <button id="can-hazards" onclick="toggleCan('hazards')" class="p-2 rounded-xl bg-white/10 border border-white/10 text-[11px] font-semibold flex items-center justify-center gap-1 active:scale-95"><i class="ph-fill ph-warning-octagon text-base"></i>Warnings</button>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button id="can-brake" onclick="toggleCan('brake')" class="p-2 rounded-xl bg-white/10 border border-white/10 text-[11px] font-semibold flex items-center justify-center gap-1 active:scale-95"><i class="ph-fill ph-disc text-base"></i>Frein Stop</button>
+                        <button id="can-handbrake" onclick="toggleCan('handbrake')" class="p-2 rounded-xl bg-white/10 border border-white/10 text-[11px] font-semibold flex items-center justify-center gap-1 active:scale-95"><i class="ph-fill ph-prohibit text-base"></i>Frein à main</button>
+                    </div>
+
+                    <div class="mt-auto pt-2 border-t border-white/10">
+                        <div class="flex justify-between text-[11px] font-semibold mb-1">
+                            <span>Vitesse</span>
+                            <span id="can-speed-lbl" class="text-purple-300 font-mono tabular-nums">0 km/h</span>
+                        </div>
+                        <input id="can-speed-slider" type="range" min="0" max="180" value="0" oninput="setCanSpeed(this.value)" class="w-full h-2 rounded-full accent-purple-500 cursor-pointer">
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. TÉLÉMÉTRIE, TPMS & JOURNAL CANBUS -->
+            <section id="view-telemetry" class="view-hidden w-full h-full grid grid-cols-12 gap-2.5 sm:gap-3 overflow-hidden">
+                <div class="col-span-4 h-full glass-panel rounded-[1.7rem] p-3 flex flex-col justify-between overflow-y-auto">
+                    <div class="text-xs font-bold uppercase tracking-wider opacity-70 flex items-center justify-between">
+                        <span>Moteur & Fluides</span>
+                        <span class="font-mono text-purple-300">2.0 HDi</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 my-2">
+                        <div class="p-2.5 rounded-xl bg-white/5 border border-white/10">
+                            <div class="text-[10px] opacity-65">Régime</div>
+                            <div class="text-lg font-extrabold font-mono tabular-nums"><span id="tel-rpm">820</span> <span class="text-[10px] font-normal">rpm</span></div>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-white/5 border border-white/10">
+                            <div class="text-[10px] opacity-65">Rapport</div>
+                            <div id="tel-gear" class="text-lg font-extrabold font-mono">N</div>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-white/5 border border-white/10">
+                            <div class="text-[10px] opacity-65">Eau / Huile</div>
+                            <div class="text-sm font-bold font-mono tabular-nums"><span id="tel-coolant">88</span>°C / <span id="tel-oil">94</span>°C</div>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-white/5 border border-white/10">
+                            <div class="text-[10px] opacity-65">Batterie 12V</div>
+                            <div class="text-sm font-bold font-mono text-emerald-400 tabular-nums"><span id="tel-batt">12.6</span> V</div>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-white/5 border border-white/10">
+                            <div class="text-[10px] opacity-65">Turbo / Boost</div>
+                            <div class="text-sm font-bold font-mono tabular-nums"><span id="tel-turbo">0.00</span> bar</div>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-white/5 border border-white/10">
+                            <div class="text-[10px] opacity-65">Carburant</div>
+                            <div class="text-sm font-bold font-mono tabular-nums"><span id="tel-fuel">68</span>%</div>
+                        </div>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between text-xs">
+                        <span>Ceintures AV / AR</span>
+                        <span class="font-mono text-emerald-400 font-bold">OK • OK</span>
+                    </div>
+                </div>
+
+                <div class="col-span-4 h-full glass-panel rounded-[1.7rem] p-3 flex flex-col justify-between">
+                    <div class="text-xs font-bold uppercase tracking-wider opacity-70">TPMS Pneus & Radars</div>
+                    <div class="grid grid-cols-2 gap-2 my-2">
+                        <div class="p-2.5 rounded-xl bg-white/5 border border-white/10">
+                            <div class="text-[10px] opacity-65">AVG • 22°C</div>
+                            <div class="text-base font-extrabold font-mono text-emerald-400">2.35 bar</div>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-white/5 border border-white/10">
+                            <div class="text-[10px] opacity-65">AVD • 22°C</div>
+                            <div class="text-base font-extrabold font-mono text-emerald-400">2.35 bar</div>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-white/5 border border-white/10">
+                            <div class="text-[10px] opacity-65">ARG • 21°C</div>
+                            <div class="text-base font-extrabold font-mono text-emerald-400">2.25 bar</div>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-white/5 border border-white/10">
+                            <div class="text-[10px] opacity-65">ARD • 21°C</div>
+                            <div class="text-base font-extrabold font-mono text-amber-400">2.10 bar</div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 text-center text-[11px] font-mono">
+                        <div class="p-2 rounded-xl bg-white/5">Radar AV : <span class="text-emerald-400">RAS</span></div>
+                        <div class="p-2 rounded-xl bg-white/5">Radar AR : <span class="text-emerald-400">1.4 m</span></div>
+                    </div>
+                </div>
+
+                <div class="col-span-4 h-full glass-panel rounded-[1.7rem] p-3 flex flex-col overflow-hidden">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold uppercase tracking-wider opacity-70">Trames CANBUS</span>
+                        <div class="flex gap-1.5">
+                            <button onclick="injectTestCanFrame()" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold active:scale-95">Test</button>
+                            <button onclick="exportCanJson()" class="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-[11px] font-semibold active:scale-95">JSON</button>
+                        </div>
+                    </div>
+                    <div id="can-log" class="flex-1 font-mono text-[10px] leading-relaxed overflow-y-auto space-y-1 bg-black/30 rounded-xl p-2"></div>
+                </div>
+            </section>
+
+            <!-- 5. AUDIO & TÉLÉPHONE -->
+            <section id="view-audio" class="view-hidden w-full h-full grid grid-cols-12 gap-3">
+                <div class="col-span-7 glass-panel rounded-[1.7rem] p-5 flex items-center gap-6">
+                    <div class="w-36 h-36 sm:w-44 sm:h-44 rounded-[1.8rem] bg-gradient-to-br from-[#6d3f7a] via-purple-600 to-indigo-700 flex items-center justify-center shadow-2xl shrink-0">
+                        <i class="ph-fill ph-vinyl-record text-white/90 text-6xl"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div id="audio-title" class="text-2xl font-extrabold truncate">Midnight Drive</div>
+                        <div id="audio-artist" class="text-sm opacity-75 truncate mt-0.5">Synthwave FR</div>
+                        <div class="w-full h-2 bg-white/15 rounded-full overflow-hidden my-4">
+                            <div id="audio-progress" class="h-full bg-purple-400 rounded-full w-1/3"></div>
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <button onclick="prevTrack()" class="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center active:scale-90"><i class="ph-fill ph-skip-back text-2xl"></i></button>
+                            <button onclick="togglePlay()" class="w-14 h-14 rounded-full bg-white text-slate-900 flex items-center justify-center active:scale-90"><i id="audio-play-icon" class="ph-fill ph-pause text-2xl"></i></button>
+                            <button onclick="nextTrack()" class="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center active:scale-90"><i class="ph-fill ph-skip-forward text-2xl"></i></button>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-span-5 glass-panel rounded-[1.7rem] p-4 flex flex-col justify-between">
+                    <div class="text-sm font-bold">Appel Rapide Bluetooth</div>
+                    <div class="grid grid-cols-3 gap-2 my-2">
+                        <button onclick="dial('1')" class="h-11 rounded-xl bg-white/10 font-bold active:scale-90">1</button>
+                        <button onclick="dial('2')" class="h-11 rounded-xl bg-white/10 font-bold active:scale-90">2</button>
+                        <button onclick="dial('3')" class="h-11 rounded-xl bg-white/10 font-bold active:scale-90">3</button>
+                        <button onclick="dial('4')" class="h-11 rounded-xl bg-white/10 font-bold active:scale-90">4</button>
+                        <button onclick="dial('5')" class="h-11 rounded-xl bg-white/10 font-bold active:scale-90">5</button>
+                        <button onclick="dial('6')" class="h-11 rounded-xl bg-white/10 font-bold active:scale-90">6</button>
+                        <button onclick="dial('7')" class="h-11 rounded-xl bg-white/10 font-bold active:scale-90">7</button>
+                        <button onclick="dial('8')" class="h-11 rounded-xl bg-white/10 font-bold active:scale-90">8</button>
+                        <button onclick="dial('9')" class="h-11 rounded-xl bg-white/10 font-bold active:scale-90">9</button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input id="dial-val" readonly class="flex-1 h-10 rounded-xl bg-black/30 px-3 font-mono text-sm outline-none" placeholder="Numéro...">
+                        <button onclick="showToast('Appel Bluetooth lancé', 'ph-phone-call')" class="px-4 h-10 rounded-xl bg-emerald-500 text-white font-bold active:scale-95"><i class="ph-fill ph-phone"></i></button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 6. RÉGLAGES & PONT ANDROID -->
+            <section id="view-settings" class="view-hidden w-full h-full glass-panel rounded-[1.7rem] p-5 flex flex-col justify-between overflow-y-auto">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-bold flex items-center gap-2"><i class="ph-fill ph-gear text-purple-400"></i>Réglages & Pont Android</h2>
+                    <button onclick="injectTestCanFrame()" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs font-bold active:scale-95">Tester trame CANBUS</button>
+                </div>
+
+                <div class="grid grid-cols-3 gap-4 my-3">
+                    <div>
+                        <div class="text-xs opacity-70 mb-2">Thème</div>
+                        <div class="flex gap-2">
+                            <button onclick="setTheme('dark')" class="flex-1 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold border border-white/20">Sombre</button>
+                            <button onclick="setTheme('light')" class="flex-1 py-2.5 rounded-xl bg-white text-slate-900 text-xs font-semibold border border-slate-300">Clair</button>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-xs opacity-70 mb-2">Fond d'écran</div>
+                        <div class="flex gap-2">
+                            <button onclick="setWallpaper('wp-plum')" class="flex-1 py-2.5 rounded-xl bg-[#4d3254] text-white text-xs font-semibold">Prune</button>
+                            <button onclick="setWallpaper('wp-ocean')" class="flex-1 py-2.5 rounded-xl bg-sky-700 text-white text-xs font-semibold">Océan</button>
+                            <button onclick="setWallpaper('wp-ember')" class="flex-1 py-2.5 rounded-xl bg-rose-700 text-white text-xs font-semibold">Braise</button>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-xs opacity-70 mb-2">Peinture 3D</div>
+                        <div class="flex gap-2">
+                            <button onclick="setPaint('#4d3254', 'Prune d\'origine')" class="flex-1 py-2.5 rounded-xl bg-[#4d3254] text-white text-xs font-semibold border border-white/40">Origine</button>
+                            <button onclick="setPaint('#5d3c66', 'Mauve clair')" class="flex-1 py-2.5 rounded-xl bg-[#5d3c66] text-white text-xs font-semibold">Mauve</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-3 rounded-2xl bg-black/35 border border-white/10 font-mono text-[11px] text-emerald-300">
+                    webView.evaluateJavascript("window.onCanbusUpdate({\"fl\":true,\"speed\":50})", null);
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+        /* =========================================================
+           1. ÉTAT VÉHICULE & PONT CANBUS ANDROID
+           ========================================================= */
+        const state = {
+            fl: false, fr: false, rl: false, rr: false,
+            hood: false, trunk: false,
+            lights: false, hazards: false, brake: false, handbrake: true,
+            speed: 0, rpm: 820, gear: 'N', coolant: 88, oil: 94, batt: 12.6, fuel: 68
+        };
+
+        const canLogs = [];
+        function logCanFrame(source, payload) {
+            const ts = new Date().toTimeString().slice(0, 8);
+            canLogs.unshift(`[${ts}] ${source}: ${JSON.stringify(payload)}`);
+            if (canLogs.length > 40) canLogs.pop();
+            const el = document.getElementById('can-log');
+            if (el) el.innerHTML = canLogs.map(l => `<div class="truncate">${l}</div>`).join('');
+        }
+
+        window.onCanbusUpdate = function(data) {
+            if (!data || typeof data !== 'object') return;
+            Object.keys(state).forEach(k => {
+                if (typeof data[k] !== 'undefined') state[k] = data[k];
+            });
+            logCanFrame('CAN_RX', data);
+            syncAllUI();
+        };
+
+        function toggleCan(key) {
+            state[key] = !state[key];
+            logCanFrame('UI_TX', { [key]: state[key] });
+            syncAllUI();
+        }
+
+        function setCanSpeed(v) {
+            state.speed = Math.max(0, Math.min(180, Number(v) || 0));
+            if (state.speed === 0) { state.rpm = 820; state.gear = state.handbrake ? 'N' : '1'; }
+            else if (state.speed < 25) { state.rpm = 1650 + state.speed * 45; state.gear = '1'; }
+            else if (state.speed < 48) { state.rpm = 1800 + (state.speed - 25) * 40; state.gear = '2'; }
+            else if (state.speed < 72) { state.rpm = 1900 + (state.speed - 48) * 35; state.gear = '3'; }
+            else if (state.speed < 105) { state.rpm = 2050 + (state.speed - 72) * 30; state.gear = '4'; }
+            else { state.rpm = 2400 + (state.speed - 105) * 22; state.gear = '5'; }
+            syncAllUI();
+        }
+
+        function closeAllDoors() {
+            state.fl = state.fr = state.rl = state.rr = state.hood = state.trunk = false;
+            logCanFrame('UI_TX', { allDoorsClosed: true });
+            syncAllUI();
+            showToast('Tous les ouvrants fermés', 'ph-check-circle');
+        }
+
+        function injectTestCanFrame() {
+            window.onCanbusUpdate({ fl: true, trunk: true, lights: true, hazards: true, speed: 12 });
+            showToast('Trame CANBUS test injectée', 'ph-cpu');
+        }
+
+        function exportCanJson() {
+            const blob = new Blob([JSON.stringify({ plate: 'BE-617-DL', state, logs: canLogs }, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = 'canbus_307_BE-617-DL.json'; a.click();
+            URL.revokeObjectURL(url);
+            showToast('Export JSON téléchargé', 'ph-download-simple');
+        }
+
+        function syncAllUI() {
+            ['fl', 'fr', 'rl', 'rr', 'hood', 'trunk'].forEach(k => {
+                const b = document.getElementById(`can-${k}`);
+                if (b) b.classList.toggle('can-open', state[k]);
+            });
+            document.getElementById('can-lights').classList.toggle('can-on', state.lights);
+            document.getElementById('can-hazards').classList.toggle('can-open', state.hazards);
+            document.getElementById('can-brake').classList.toggle('can-open', state.brake);
+            document.getElementById('can-handbrake').classList.toggle('can-open', state.handbrake);
+
+            const spd = Math.round(state.speed);
+            const rpm = Math.round(state.rpm);
+            ['home-speed', 'gps-speed', 'car3d-speed'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = spd;
+            });
+            document.getElementById('can-speed-lbl').textContent = `${spd} km/h`;
+            document.getElementById('can-speed-slider').value = spd;
+            document.getElementById('home-rpm').textContent = rpm;
+            document.getElementById('home-gear').textContent = state.gear;
+            document.getElementById('tel-rpm').textContent = rpm;
+            document.getElementById('tel-gear').textContent = state.gear;
+            document.getElementById('tel-coolant').textContent = state.coolant;
+            document.getElementById('tel-oil').textContent = state.oil;
+            document.getElementById('tel-batt').textContent = state.batt.toFixed(1);
+            document.getElementById('tel-turbo').textContent = (spd > 35 ? ((spd - 35) * 0.011).toFixed(2) : '0.00');
+            document.getElementById('tel-fuel').textContent = state.fuel;
+            document.getElementById('home-fuel').textContent = `${state.fuel}%`;
+
+            const openCount = ['fl', 'fr', 'rl', 'rr', 'hood', 'trunk'].filter(k => state[k]).length;
+            const dot = document.getElementById('dock-alert-dot');
+            const homeCard = document.getElementById('home-car-card');
+            const frame = document.getElementById('car3d-frame');
+            const pill = document.getElementById('home-door-pill');
+            const banner = document.getElementById('car3d-alert');
+            const bannerTxt = document.getElementById('car3d-alert-txt');
+
+            if (openCount > 0) {
+                dot.classList.remove('hidden');
+                homeCard.classList.add('door-alert-ring');
+                frame.classList.add('door-alert-ring');
+                pill.textContent = `${openCount} ouvert${openCount > 1 ? 's' : ''}`;
+                pill.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-600 text-white animate-pulse';
+                banner.classList.remove('hidden');
+                bannerTxt.textContent = `${openCount} ouvrant${openCount > 1 ? 's' : ''} ouvert${openCount > 1 ? 's' : ''}`;
+            } else {
+                dot.classList.add('hidden');
+                homeCard.classList.remove('door-alert-ring');
+                frame.classList.remove('door-alert-ring');
+                pill.textContent = 'Tout fermé';
+                pill.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/85 text-white';
+                banner.classList.add('hidden');
+            }
+        }
+
+        /* =========================================================
+           2. CHARGEUR MULTI-CDN THREE.JS + ORBITCONTROLS
+           ========================================================= */
+        const CDN_SOURCES = [
+            {
+                three: 'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
+                controls: 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js',
+                label: 'jsdelivr'
+            },
+            {
+                three: 'https://unpkg.com/three@0.128.0/build/three.min.js',
+                controls: 'https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js',
+                label: 'unpkg'
+            },
+            {
+                three: 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+                controls: 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/controls/OrbitControls.min.js',
+                label: 'cdnjs'
+            }
+        ];
+
+        function loadScript(url, timeoutMs = 6000) {
+            return new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = url;
+                s.async = true;
+                let done = false;
+                const timer = setTimeout(() => {
+                    if (done) return;
+                    done = true;
+                    s.remove();
+                    reject(new Error(`Timeout: ${url}`));
+                }, timeoutMs);
+                s.onload = () => {
+                    if (done) return;
+                    done = true;
+                    clearTimeout(timer);
+                    resolve();
+                };
+                s.onerror = () => {
+                    if (done) return;
+                    done = true;
+                    clearTimeout(timer);
+                    reject(new Error(`Échec: ${url}`));
+                };
+                document.head.appendChild(s);
+            });
+        }
+
+        async function ensureThreeLoaded() {
+            if (window.THREE && window.THREE.OrbitControls) return 'cache';
+            for (const src of CDN_SOURCES) {
+                try {
+                    if (!window.THREE) await loadScript(src.three);
+                    if (window.THREE && !window.THREE.OrbitControls) await loadScript(src.controls);
+                    if (window.THREE && window.THREE.OrbitControls) return src.label;
+                } catch (e) {
+                    logCanFrame('CDN_ERR', { source: src.label, err: e.message });
+                }
+            }
+            throw new Error('Tous les CDN Three.js ont échoué');
+        }
+
+        function showWebglFallback(title, detail) {
+            const fb = document.getElementById('webgl-fallback');
+            const t = document.getElementById('webgl-fallback-title');
+            const d = document.getElementById('webgl-fallback-detail');
+            const sub = document.getElementById('webgl-status-sub');
+            if (t) t.textContent = title;
+            if (d) d.textContent = detail;
+            if (fb) fb.classList.remove('hidden');
+            if (sub) sub.textContent = 'BE-617-DL • 78 • Fallback actif';
+            const dot = document.getElementById('can-status-dot');
+            if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+        }
+
+        function hideWebglFallback() {
+            const fb = document.getElementById('webgl-fallback');
+            if (fb) fb.classList.add('hidden');
+        }
+
+        /* =========================================================
+           3. TEXTURES CANVAS (PLAQUE BE-617-DL 78, A, BADGES)
+           ========================================================= */
+        function createPlateTexture() {
+            const c = document.createElement('canvas'); c.width = 512; c.height = 112;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, 512, 112);
+            ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, 508, 108);
+            ctx.fillStyle = '#1d4ed8'; ctx.fillRect(0, 0, 54, 112); ctx.fillRect(458, 0, 54, 112);
+            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 34px Arial'; ctx.textAlign = 'center';
+            ctx.fillText('F', 27, 94); ctx.fillText('78', 485, 92);
+            ctx.fillStyle = '#0f172a'; ctx.font = 'bold 64px "Arial Narrow", Arial, sans-serif';
+            ctx.fillText('BE-617-DL', 256, 78);
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createAStickerTexture() {
+            const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(64, 64, 60, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 4; ctx.stroke();
+            ctx.fillStyle = '#dc2626'; ctx.font = 'bold 88px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('A', 64, 68);
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createBadgeTexture(text, subText = '', align = 'left') {
+            const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+            const ctx = c.getContext('2d');
+            ctx.clearRect(0, 0, 256, 64);
+            ctx.fillStyle = '#e5e7eb'; ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 4;
+            ctx.textAlign = align;
+            const x = align === 'left' ? 8 : 248;
+            if (subText) {
+                ctx.font = 'italic bold 30px Arial'; ctx.fillText(text, x, 30);
+                ctx.font = 'italic bold 18px Arial'; ctx.fillText(subText, x, 52);
+            } else {
+                ctx.font = 'bold 28px Arial'; ctx.fillText(text, x, 42);
+            }
+            return new THREE.CanvasTexture(c);
+        }
+
+        /* =========================================================
+           4. SCÈNE 3D ALLÉGÉE PEUGEOT 307 HDi (CONTEXTLOST SAFE)
+           ========================================================= */
+        let scene, camera, renderer, controls, roadGrid, animId = null;
+        let carPaintMat, headlightMat, taillightMat, blinkerMat;
+        let pivotFL, pivotFR, pivotRL, pivotRR, pivotHood, pivotTrunk;
+        const wheels = [];
+
+        const canvasWrapper = document.createElement('div');
+        canvasWrapper.style.width = '100%';
+        canvasWrapper.style.height = '100%';
+
+        function init3D(cdnLabel = 'ready') {
+            if (animId) cancelAnimationFrame(animId);
+            canvasWrapper.innerHTML = '';
+            wheels.length = 0;
+
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 100);
+            camera.position.set(4.3, 2.2, -4.6);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'default' });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            canvasWrapper.appendChild(renderer.domElement);
+
+            // Gestion perte / restauration du contexte WebGL (Safari iPhone 17 / WebView)
+            renderer.domElement.addEventListener('webglcontextlost', (e) => {
+                e.preventDefault();
+                if (animId) cancelAnimationFrame(animId);
+                showWebglFallback('Contexte WebGL interrompu', 'Le GPU a libéré le contexte graphique. Appuyez sur Réessayer.');
+                logCanFrame('GL', { event: 'contextlost' });
+            }, false);
+
+            renderer.domElement.addEventListener('webglcontextrestored', () => {
+                hideWebglFallback();
+                init3D('restored');
+                logCanFrame('GL', { event: 'contextrestored' });
+            }, false);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.08;
+            controls.enablePan = false;
+            controls.minDistance = 3.2;
+            controls.maxDistance = 9.5;
+            controls.maxPolarAngle = Math.PI / 2 - 0.05;
+            controls.target.set(0, 0.65, 0);
+
+            scene.add(new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 0.95));
+            const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+            keyLight.position.set(5, 8, 5);
+            scene.add(keyLight);
+            const fillLight = new THREE.DirectionalLight(0xc4b5fd, 0.75);
+            fillLight.position.set(-5, 4, -6);
+            scene.add(fillLight);
+
+            roadGrid = new THREE.GridHelper(32, 24, 0x6b4376, 0x334155);
+            roadGrid.material.opacity = 0.35;
+            roadGrid.material.transparent = true;
+            scene.add(roadGrid);
+
+            carPaintMat = new THREE.MeshStandardMaterial({ color: 0x4d3254, metalness: 0.62, roughness: 0.25 });
+            const matteBlackMat = new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.85, metalness: 0.12 });
+            const glassMat = new THREE.MeshStandardMaterial({ color: 0x0b1220, metalness: 0.85, roughness: 0.1, transparent: true, opacity: 0.84 });
+            const interiorMat = new THREE.MeshStandardMaterial({ color: 0x1e222b, roughness: 0.95 });
+            const tireMat = new THREE.MeshStandardMaterial({ color: 0x111216, roughness: 0.9 });
+            const rimMat = new THREE.MeshStandardMaterial({ color: 0xd9dde3, metalness: 0.82, roughness: 0.22 });
+            const discMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.75, roughness: 0.35 });
+            const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.92, roughness: 0.14 });
+
+            headlightMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x000000, emissiveIntensity: 0 });
+            taillightMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, emissive: 0x5c0a0a, emissiveIntensity: 0.45 });
+            blinkerMat = new THREE.MeshStandardMaterial({ color: 0x92400e, emissive: 0x000000, emissiveIntensity: 0 });
+
+            const car = new THREE.Group();
+            scene.add(car);
+
+            // Châssis & bas de caisse
+            const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.24, 3.92), interiorMat);
+            chassis.position.set(0, 0.36, 0); car.add(chassis);
+            [-0.86, 0.86].forEach(x => {
+                const sill = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.16, 2.38), carPaintMat);
+                sill.position.set(x, 0.38, -0.05); car.add(sill);
+            });
+
+            // Bouclier avant + calandre + antibrouillards
+            const fBumper = new THREE.Mesh(new THREE.BoxGeometry(1.80, 0.34, 0.44), carPaintMat);
+            fBumper.position.set(0, 0.48, 1.88); car.add(fBumper);
+            const fRubStrip = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.08, 0.46), matteBlackMat);
+            fRubStrip.position.set(0, 0.56, 1.88); car.add(fRubStrip);
+            const grille = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.16, 0.08), matteBlackMat);
+            grille.position.set(0, 0.42, 2.08); car.add(grille);
+            const emblem = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.05), chromeMat);
+            emblem.position.set(0, 0.69, 2.05); emblem.rotation.x = 0.25; car.add(emblem);
+            [-0.62, 0.62].forEach(x => {
+                const fog = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.08, 12), chromeMat);
+                fog.rotation.x = Math.PI / 2; fog.position.set(x, 0.40, 2.08); car.add(fog);
+            });
+
+            // Bouclier arrière + plaque BE-617-DL 78
+            const rBumper = new THREE.Mesh(new THREE.BoxGeometry(1.80, 0.38, 0.44), carPaintMat);
+            rBumper.position.set(0, 0.50, -1.84); car.add(rBumper);
+            [-0.62, 0.62].forEach(x => {
+                const rStrip = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.09, 0.08), matteBlackMat);
+                rStrip.position.set(x, 0.56, -2.04); car.add(rStrip);
+            });
+            const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.13), new THREE.MeshBasicMaterial({ map: createPlateTexture() }));
+            plate.position.set(0, 0.48, -2.066); plate.rotation.y = Math.PI; car.add(plate);
+
+            // Toit + antenne + 3ème feu stop
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.10, 2.02), carPaintMat);
+            roof.position.set(0, 1.46, -0.34); car.add(roof);
+            const roofArc = new THREE.Mesh(new THREE.BoxGeometry(1.40, 0.05, 1.65), carPaintMat);
+            roofArc.position.set(0, 1.50, -0.32); car.add(roofArc);
+            const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.015, 0.34, 8), matteBlackMat);
+            antenna.position.set(0, 1.64, -1.16); antenna.rotation.x = -0.52; car.add(antenna);
+            const thirdStop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.035, 0.05), taillightMat);
+            thirdStop.position.set(0, 1.44, -1.42); car.add(thirdStop);
+
+            // Pare-brise + montants A et C
+            const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.82, 0.06), glassMat);
+            windshield.position.set(0, 1.15, 0.90); windshield.rotation.x = -0.86; car.add(windshield);
+            [-0.72, 0.72].forEach(x => {
+                const aPillar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.84, 0.08), carPaintMat);
+                aPillar.position.set(x, 1.15, 0.89); aPillar.rotation.x = -0.86; car.add(aPillar);
+                const cPillar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.56, 0.22), carPaintMat);
+                cPillar.position.set(x, 1.18, -1.36); cPillar.rotation.x = 0.26; car.add(cPillar);
+            });
+
+            // Ailes fixes
+            [-0.85, 0.85].forEach(x => {
+                const fFender = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.44, 0.96), carPaintMat);
+                fFender.position.set(x, 0.68, 1.38); car.add(fFender);
+                const rQuarter = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.50, 0.82), carPaintMat);
+                rQuarter.position.set(x, 0.72, -1.42); car.add(rQuarter);
+            });
+
+            // Habitacle & sièges
+            [[-0.40, 0.74, 0.22], [0.40, 0.74, 0.22], [-0.40, 0.74, -0.68], [0.40, 0.74, -0.68]].forEach(p => {
+                const seat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.48, 0.44), new THREE.MeshStandardMaterial({ color: 0x262b36 }));
+                seat.position.set(...p); car.add(seat);
+            });
+            const dash = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.28, 0.44), matteBlackMat);
+            dash.position.set(0, 0.86, 0.78); car.add(dash);
+
+            // Phares, feux arrière & clignotants
+            [-0.64, 0.64].forEach(x => {
+                const hl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.17, 0.44), headlightMat);
+                hl.position.set(x, 0.74, 1.78); hl.rotation.x = 0.36; hl.rotation.y = Math.sign(x) * 0.24; car.add(hl);
+                const tl = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.30, 0.14), taillightMat);
+                tl.position.set(x * 1.18, 0.86, -1.94); car.add(tl);
+            });
+            const blkGeo = new THREE.BoxGeometry(0.10, 0.08, 0.12);
+            [[-0.84, 0.73, 1.82], [0.84, 0.73, 1.82], [-0.80, 0.82, -2.01], [0.80, 0.82, -2.01]].forEach(p => {
+                const b = new THREE.Mesh(blkGeo, blinkerMat); b.position.set(...p); car.add(b);
+            });
+
+            // 4 Roues 5 branches argentées
+            [[-0.86, 0.34, 1.28], [0.86, 0.34, 1.28], [-0.86, 0.34, -1.26], [0.86, 0.34, -1.26]].forEach(pos => {
+                const wGroup = new THREE.Group(); wGroup.position.set(...pos);
+                const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.22, 20), tireMat);
+                tire.rotation.z = Math.PI / 2; wGroup.add(tire);
+                const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.06, 14), discMat);
+                disc.rotation.z = Math.PI / 2; wGroup.add(disc);
+                const rimHub = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.24, 12), rimMat);
+                rimHub.rotation.z = Math.PI / 2; wGroup.add(rimHub);
+                for (let i = 0; i < 5; i++) {
+                    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.21, 0.052), rimMat);
+                    const a = (i / 5) * Math.PI * 2;
+                    spoke.position.set(0, Math.cos(a) * 0.11, Math.sin(a) * 0.11);
+                    spoke.rotation.x = -a; wGroup.add(spoke);
+                }
+                car.add(wGroup); wheels.push(wGroup);
+            });
+
+            // 4 Portes articulées
+            function createDoor(side, zHinge, length, hasMirror) {
+                const pivot = new THREE.Group(); pivot.position.set(side * 0.87, 0.68, zHinge);
+                const panel = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.48, length), carPaintMat);
+                panel.position.set(0, 0, -length / 2); pivot.add(panel);
+                const strip = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.055, length * 0.96), matteBlackMat);
+                strip.position.set(side * 0.01, -0.04, -length / 2); pivot.add(strip);
+                const win = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.39, length * 0.86), glassMat);
+                win.position.set(-side * 0.045, 0.41, -length / 2); win.rotation.z = side * 0.20; pivot.add(win);
+                const handle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.045, 0.15), matteBlackMat);
+                handle.position.set(side * 0.042, 0.11, -length * 0.78); pivot.add(handle);
+                if (hasMirror) {
+                    const mArm = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.05, 0.06), matteBlackMat);
+                    mArm.position.set(side * 0.08, 0.27, -0.18); pivot.add(mArm);
+                    const mCap = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.12, 0.11), matteBlackMat);
+                    mCap.position.set(side * 0.16, 0.28, -0.20); pivot.add(mCap);
+                }
+                car.add(pivot); return pivot;
+            }
+            pivotFL = createDoor(1, 0.90, 0.92, true);
+            pivotFR = createDoor(-1, 0.90, 0.92, true);
+            pivotRL = createDoor(1, -0.04, 0.84, false);
+            pivotRR = createDoor(-1, -0.04, 0.84, false);
+
+            // Capot
+            pivotHood = new THREE.Group(); pivotHood.position.set(0, 0.90, 0.96);
+            const hoodPanel = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.07, 1.00), carPaintMat);
+            hoodPanel.position.set(0, -0.09, 0.49); hoodPanel.rotation.x = 0.22; pivotHood.add(hoodPanel);
+            car.add(pivotHood);
+
+            // Hayon arrière + A + PEUGEOT + Lion + 307 HDi + essuie-glace
+            pivotTrunk = new THREE.Group(); pivotTrunk.position.set(0, 1.44, -1.38);
+            const trunkLower = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.40, 0.09), carPaintMat);
+            trunkLower.position.set(0, -0.58, -0.34); trunkLower.rotation.x = 0.18; pivotTrunk.add(trunkLower);
+            const rearGlass = new THREE.Mesh(new THREE.BoxGeometry(1.40, 0.44, 0.05), glassMat);
+            rearGlass.position.set(0, -0.21, -0.22); rearGlass.rotation.x = 0.42; pivotTrunk.add(rearGlass);
+            const wiper = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.025, 0.025), matteBlackMat);
+            wiper.position.set(-0.18, -0.36, -0.32); pivotTrunk.add(wiper);
+            const aSticker = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.18), new THREE.MeshBasicMaterial({ map: createAStickerTexture(), transparent: true }));
+            aSticker.position.set(0.45, -0.31, -0.305); aSticker.rotation.y = Math.PI; aSticker.rotation.x = -0.42; pivotTrunk.add(aSticker);
+            const peugeotBadge = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.09), new THREE.MeshBasicMaterial({ map: createBadgeTexture('PEUGEOT', '', 'left'), transparent: true }));
+            peugeotBadge.position.set(-0.46, -0.52, -0.405); peugeotBadge.rotation.y = Math.PI; peugeotBadge.rotation.x = -0.18; pivotTrunk.add(peugeotBadge);
+            const lionBadge = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.11, 0.02), chromeMat);
+            lionBadge.position.set(0, -0.50, -0.405); lionBadge.rotation.x = 0.18; pivotTrunk.add(lionBadge);
+            const modelBadge = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.08), new THREE.MeshBasicMaterial({ map: createBadgeTexture('307', 'HDi', 'right'), transparent: true }));
+            modelBadge.position.set(0.46, -0.52, -0.405); modelBadge.rotation.y = Math.PI; modelBadge.rotation.x = -0.18; pivotTrunk.add(modelBadge);
+            const trunkHandle = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.05, 0.03), matteBlackMat);
+            trunkHandle.position.set(0, -0.66, -0.42); trunkHandle.rotation.x = 0.18; pivotTrunk.add(trunkHandle);
+            car.add(pivotTrunk);
+
+            hideWebglFallback();
+            const sub = document.getElementById('webgl-status-sub');
+            if (sub) sub.textContent = `BE-617-DL • 78 • WebGL OK (${cdnLabel})`;
+
+            mount3D();
+            animate3D();
+        }
+
+        function mount3D() {
+            const target = currentView === 'home' ? document.getElementById('slot-3d-home') : document.getElementById('slot-3d-full');
+            if (target && canvasWrapper.parentElement !== target) {
+                target.appendChild(canvasWrapper);
+                resize3D();
+            }
+        }
+
+        function resize3D() {
+            if (!renderer || !camera || !canvasWrapper.parentElement) return;
+            const r = canvasWrapper.parentElement.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) return;
+            camera.aspect = r.width / r.height;
+            camera.updateProjectionMatrix();
+            renderer.setSize(r.width, r.height);
+        }
+
+        function setCam(preset) {
+            if (!camera || !controls) return;
+            if (preset === 'front') camera.position.set(0, 1.5, 5.2);
+            else if (preset === 'rear') camera.position.set(0, 1.6, -5.0);
+            else if (preset === 'side') camera.position.set(5.5, 1.35, 0);
+            else camera.position.set(4.3, 2.2, -4.6);
+            controls.target.set(0, 0.65, 0);
+            controls.update();
+        }
+
+        function setPaint(hex, label) {
+            if (carPaintMat) {
+                carPaintMat.color.set(hex);
+                showToast(`Teinte : ${label}`, 'ph-palette');
+            }
+        }
+
+        function animate3D() {
+            animId = requestAnimationFrame(animate3D);
+            if (!renderer) return;
+            const t = 0.11, openAngle = 1.05;
+
+            pivotFL.rotation.y += ((state.fl ? -openAngle : 0) - pivotFL.rotation.y) * t;
+            pivotFR.rotation.y += ((state.fr ? openAngle : 0) - pivotFR.rotation.y) * t;
+            pivotRL.rotation.y += ((state.rl ? -openAngle : 0) - pivotRL.rotation.y) * t;
+            pivotRR.rotation.y += ((state.rr ? openAngle : 0) - pivotRR.rotation.y) * t;
+            pivotHood.rotation.x += ((state.hood ? -0.78 : 0) - pivotHood.rotation.x) * t;
+            pivotTrunk.rotation.x += ((state.trunk ? 0.96 : 0) - pivotTrunk.rotation.x) * t;
+
+            headlightMat.emissive.setHex(state.lights ? 0xfef9c3 : 0x000000);
+            headlightMat.emissiveIntensity = state.lights ? 2.6 : 0;
+            taillightMat.emissiveIntensity = (state.lights ? 2.0 : 0.45) + (state.brake ? 1.8 : 0);
+
+            const blink = state.hazards && (Math.floor(Date.now() / 400) % 2 === 0);
+            blinkerMat.emissive.setHex(blink ? 0xf59e0b : 0x000000);
+            blinkerMat.emissiveIntensity = blink ? 3.0 : 0;
+
+            if (state.speed > 0) {
+                wheels.forEach(w => { w.rotation.x += state.speed * 0.0045; });
+                roadGrid.position.z = (roadGrid.position.z - state.speed * 0.008) % 2;
+            }
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        async function retryLoad3D() {
+            showToast('Chargement Three.js...', 'ph-arrows-clockwise');
+            try {
+                const cdn = await ensureThreeLoaded();
+                init3D(cdn);
+                showToast(`307 3D prête (${cdn})`, 'ph-check-circle');
+            } catch (e) {
+                showWebglFallback('Échec du chargement Three.js', 'Aucun CDN accessible ou WebGL désactivé.');
+            }
+        }
+
+        /* =========================================================
+           5. GPS INTERACTIF
+           ========================================================= */
+        let gpsZoom = 1.0, routeSim = false, routeProgress = 0.25;
+        const routePts = [[0.12, 0.84], [0.28, 0.68], [0.46, 0.56], [0.64, 0.38], [0.88, 0.22]];
+
+        function drawGpsCanvas(canvasId) {
+            const c = document.getElementById(canvasId);
+            if (!c) return;
+            const rect = c.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            c.width = Math.max(1, rect.width * dpr);
+            c.height = Math.max(1, rect.height * dpr);
+            const ctx = c.getContext('2d');
+            ctx.scale(dpr, dpr);
+            const w = rect.width, h = rect.height;
+
+            ctx.fillStyle = document.documentElement.classList.contains('light') ? '#dce4ee' : '#0b1120';
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.strokeStyle = 'rgba(148,163,184,0.18)';
+            ctx.lineWidth = 6 * gpsZoom;
+            for (let i = 1; i < 6; i++) {
+                ctx.beginPath(); ctx.moveTo(0, (h / 6) * i); ctx.lineTo(w, (h / 6) * i); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo((w / 6) * i, 0); ctx.lineTo((w / 6) * i, h); ctx.stroke();
+            }
+
+            ctx.save();
+            ctx.strokeStyle = '#3b82f6';
+            ctx.lineWidth = 7 * gpsZoom;
+            ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            ctx.beginPath();
+            routePts.forEach(([px, py], idx) => {
+                const x = px * w, y = py * h;
+                if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+            ctx.restore();
+
+            const idx = Math.min(routePts.length - 2, Math.floor(routeProgress * (routePts.length - 1)));
+            const localT = (routeProgress * (routePts.length - 1)) - idx;
+            const [x0, y0] = routePts[idx], [x1, y1] = routePts[idx + 1];
+            const mx = (x0 + (x1 - x0) * localT) * w;
+            const my = (y0 + (y1 - y0) * localT) * h;
+            ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(mx, my, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+
+        function changeGpsZoom(d) { gpsZoom = Math.max(0.7, Math.min(1.6, gpsZoom + d)); drawGpsCanvas('full-gps-canvas'); }
+        function toggleRouteSim() {
+            routeSim = !routeSim;
+            document.getElementById('btn-route-sim').innerHTML = routeSim
+                ? '<i class="ph-fill ph-pause"></i><span>Pause</span>'
+                : '<i class="ph-fill ph-play"></i><span>Simuler</span>';
+        }
+        function setDestination() {
+            const dest = document.getElementById('gps-search-input').value || 'Destination';
+            document.getElementById('home-gps-street').textContent = `Vers ${dest}`;
+            showToast(`Guidage vers ${dest}`, 'ph-navigation-arrow');
+        }
+
+        setInterval(() => {
+            if (routeSim) {
+                routeProgress = (routeProgress + 0.012) % 0.98;
+                if (state.speed < 45) setCanSpeed(60);
+                const rem = ((1 - routeProgress) * 32).toFixed(1);
+                document.getElementById('gps-rem-km').textContent = `${rem} km`;
+            }
+            if (currentView === 'home') drawGpsCanvas('home-gps-canvas');
+            if (currentView === 'gps') drawGpsCanvas('full-gps-canvas');
+        }, 250);
+
+        /* =========================================================
+           6. NAVIGATION, AUDIO, THÈME & HORLOGE
+           ========================================================= */
+        let currentView = 'home';
+        const views = ['home', 'gps', 'car3d', 'telemetry', 'audio', 'settings'];
+
+        function switchView(name) {
+            views.forEach(v => document.getElementById(`view-${v}`).classList.toggle('view-hidden', v !== name));
+            currentView = name;
+            if (name === 'home' || name === 'car3d') requestAnimationFrame(mount3D);
+            if (name === 'home') drawGpsCanvas('home-gps-canvas');
+            if (name === 'gps') drawGpsCanvas('full-gps-canvas');
+        }
+
+        const tracks = [
+            { title: 'Midnight Drive', artist: 'Synthwave FR' },
+            { title: 'Autoroute Nuit', artist: 'Neon Horizon' },
+            { title: 'Purple HDi', artist: 'Lofi Beats' }
+        ];
+        let tIdx = 0, playing = true, prog = 35;
+        function renderTrack() {
+            const t = tracks[tIdx];
+            ['home-track-title', 'audio-title'].forEach(id => document.getElementById(id).textContent = t.title);
+            ['home-track-artist', 'audio-artist'].forEach(id => document.getElementById(id).textContent = t.artist);
+        }
+        function togglePlay() {
+            playing = !playing;
+            const cls = playing ? 'ph-fill ph-pause' : 'ph-fill ph-play';
+            document.getElementById('home-play-icon').className = `${cls} text-xl`;
+            document.getElementById('audio-play-icon').className = `${cls} text-2xl`;
+        }
+        function nextTrack() { tIdx = (tIdx + 1) % tracks.length; prog = 4; renderTrack(); }
+        function prevTrack() { tIdx = (tIdx - 1 + tracks.length) % tracks.length; prog = 4; renderTrack(); }
+
+        setInterval(() => {
+            if (playing) {
+                prog = prog >= 100 ? 0 : prog + 0.7;
+                document.getElementById('home-progress').style.width = `${prog}%`;
+                document.getElementById('audio-progress').style.width = `${prog}%`;
+            }
+            const now = new Date();
+            document.getElementById('clock').textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        }, 1000);
+
+        function dial(d) {
+            const el = document.getElementById('dial-val');
+            if (el.value.length < 14) el.value += d;
+        }
+        function setTheme(m) {
+            document.documentElement.classList.toggle('dark', m === 'dark');
+            document.documentElement.classList.toggle('light', m === 'light');
+            showToast(`Mode ${m === 'dark' ? 'Sombre' : 'Clair'}`, 'ph-sun');
+        }
+        function setWallpaper(cls) {
+            document.body.classList.remove('wp-plum', 'wp-ocean', 'wp-ember');
+            document.body.classList.add(cls);
+        }
+
+        let toastTimer;
+        function showToast(msg, icon = 'ph-info') {
+            const el = document.getElementById('toast');
+            document.getElementById('toast-text').textContent = msg;
+            document.getElementById('toast-icon').className = `ph-fill ${icon} text-purple-400 text-lg`;
+            el.classList.remove('translate-y-24', 'opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.add('translate-y-24', 'opacity-0'), 2200);
+        }
+
+        window.addEventListener('resize', resize3D);
+        window.onload = async function() {
+            syncAllUI();
+            drawGpsCanvas('home-gps-canvas');
+            logCanFrame('SYS', { vehicle: '307_HDi', plate: 'BE-617-DL', status: 'BOOT' });
+            try {
+                const cdn = await ensureThreeLoaded();
+                init3D(cdn);
+                logCanFrame('3D', { status: 'READY', cdn });
+            } catch (e) {
+                showWebglFallback('Three.js / WebGL indisponible', e.message || 'Vérifiez le réseau ou WebGL.');
+                logCanFrame('3D_ERR', { err: e.message });
+            }
+        };
+    </script>
+</body>
+</html>
